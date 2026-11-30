@@ -40,6 +40,7 @@ class ApiPostRepository
                 emitAll(fallback.observePosts(page))
             }
 
+        @OptIn(ExperimentalCoroutinesApi::class)
         override fun observePosts(page: Int): Flow<List<Post>> = refresh.flatMapLatest { fetch(page) }
 
         override suspend fun createPost(content: String) {

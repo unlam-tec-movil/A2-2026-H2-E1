@@ -1,6 +1,5 @@
 package ar.edu.unlam.mobile.movil22026h2.di
 
-import ar.edu.unlam.mobile.movil22026h2.data.repositories.ApiPostRepository
 import ar.edu.unlam.mobile.movil22026h2.data.repositories.DefaultPostLikeRepository
 import ar.edu.unlam.mobile.movil22026h2.data.repositories.DefaultProfileRepository
 import ar.edu.unlam.mobile.movil22026h2.data.repositories.DraftRepository
@@ -40,4 +39,8 @@ abstract class RepositoryModule { // @Binds exige clase abstracta, no object
     @Binds
     @Singleton
     abstract fun bindPostRepository(impl: PostRepositoryImpl): PostRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPostLikeRepository(impl: DefaultPostLikeRepository): PostLikeRepository
 }
