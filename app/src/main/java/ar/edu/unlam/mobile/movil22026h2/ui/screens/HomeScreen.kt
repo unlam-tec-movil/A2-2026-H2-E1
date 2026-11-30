@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -36,6 +33,7 @@ import ar.edu.unlam.mobile.movil22026h2.data.datasources.model.Post
 import ar.edu.unlam.mobile.movil22026h2.ui.components.AuthorAvatar
 import ar.edu.unlam.mobile.movil22026h2.ui.components.ErrorView
 import ar.edu.unlam.mobile.movil22026h2.ui.components.FavoriteAuthorButton
+import ar.edu.unlam.mobile.movil22026h2.ui.components.LikeButton
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 const val HOME_SCREEN_ROUTE = "home"
@@ -49,20 +47,11 @@ fun HomeScreen(
     val favoriteNames by viewModel.favoriteNames.collectAsState()
     // Observa los estados del feed. Compose actualiza la interfaz cuando cambia el estado.
     val feedUiState by viewModel.feedUiState.collectAsState()
-    val additionalPosts by viewModel.additionalPosts.collectAsState()
+    val feedPosts by viewModel.feedPosts.collectAsState()
+    val likeStates by viewModel.likeStates.collectAsState()
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    // VIEJO CODIGO
-    // val posts by viewModel.posts.collectAsState()
-    // Ese viewModel.posts no existe en el HomeViewModel de A2. Lo sacamos del
-    // estado del feed, que es donde ya vienen los posts de verdad.
-    val posts: List<Post> =
-        when (val state = feedUiState) {
-            is FeedUiState.Success -> (state.posts + additionalPosts).distinctBy { it.id }
-            else -> emptyList()
-        }
 
     // Escenario 1: al guardar un autor se muestra la confirmación.
     LaunchedEffect(Unit) {
@@ -76,7 +65,21 @@ fun HomeScreen(
         }
     }
 
-    val hasLoadedPosts = posts.isNotEmpty()
+    // HU-11: confirmación del like y aviso si la API lo rechazó.
+    LaunchedEffect(Unit) {
+        viewModel.likeEvents.collect { event ->
+            val message =
+                when (event) {
+                    is LikeEvent.Saved ->
+                        if (event.liked) "Me gusta guardado" else "Me gusta quitado"
+                    is LikeEvent.Failed -> "No se pudo guardar el like: ${event.exception.message ?: "error"}"
+                }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    // Paginado: al llegar al final de la lista se pide la página siguiente.
+    val hasLoadedPosts = feedPosts.isNotEmpty()
 
     LaunchedEffect(listState, hasLoadedPosts) {
         if (!hasLoadedPosts) return@LaunchedEffect
@@ -118,23 +121,42 @@ fun HomeScreen(
                 )
             }
 
-            // Una sola lista:evita dibujar los posts dos veces y hace que
-            // TODAS las tarjetas reciban el click para ir al detalle.
-            items(posts, key = { it.id }) { post ->
-                PostCard(
-                    post = post,
-                    isFavorite = post.authorName in favoriteNames,
-                    onAddFavorite = { viewModel.addFavorite(post.authorName, post.authorAvatarUrl) },
-                    onPostClick = { onPostClick(post.id) },
-                )
-            }
-
             when (val state = feedUiState) {
                 FeedUiState.Loading -> {
                     item { CircularProgressIndicator() }
                 }
 
-                is FeedUiState.Success -> Unit
+                is FeedUiState.Success -> {
+                    if (feedPosts.isEmpty()) {
+                        item {
+                            Text("Todavía no hay publicaciones")
+                        }
+                    } else {
+                        items(feedPosts, key = { it.id }) { post ->
+                            PostCard(
+                                post = post,
+                                // Escenario 2: si el nombre ya está en favoritos, el post lo indica.
+                                isFavorite = post.authorName in favoriteNames,
+                                onAddFavorite = {
+                                    viewModel.addFavorite(
+                                        post.authorName,
+                                        post.authorAvatarUrl,
+                                    )
+                                },
+                                likeState = likeStates[post.id] ?: LikeState(post.liked, post.likes),
+                                onToggleLike = { viewModel.toggleLike(post) },
+                                onPostClick = { onPostClick(post.id) },
+                            )
+                        }
+                        if (isLoadingMore) {
+                            item {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 is FeedUiState.Error -> {
                     item {
@@ -146,12 +168,6 @@ fun HomeScreen(
                     }
                 }
             }
-
-            if (isLoadingMore && posts.isNotEmpty()) {
-                item {
-                    CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-                }
-            }
         }
     }
 }
@@ -161,12 +177,11 @@ private fun PostCard(
     post: Post,
     isFavorite: Boolean,
     onAddFavorite: () -> Unit,
+    likeState: LikeState,
+    onToggleLike: () -> Unit,
     onPostClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // VIEJO CODIGO
-    // Card(modifier = modifier.fillMaxWidth()) {
-
     // clickable detecta el toque sobre toda la tarjeta y avisa a MainActivity.
     Card(modifier = modifier.fillMaxWidth().clickable { onPostClick() }) {
         Column(
@@ -195,7 +210,7 @@ private fun PostCard(
 
                     post.date?.let { date ->
                         Text(
-                            text = date.take(16).replace("T", " · "),
+                            text = date.take(16).replace("T", " • "),
                             modifier = Modifier.alignByBaseline(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -211,30 +226,15 @@ private fun PostCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier =
-                        Modifier.padding(
-                            horizontal = 12.dp,
-                            vertical = 8.dp,
-                        ),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Favorite,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = "${post.likes} Me gusta",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
+                LikeButton(
+                    liked = likeState.liked,
+                    likes = likeState.likes,
+                    onClick = onToggleLike,
+                    enabled = !likeState.pending,
+                )
                 FavoriteAuthorButton(
                     authorName = post.authorName,
                     isFavorite = isFavorite,
