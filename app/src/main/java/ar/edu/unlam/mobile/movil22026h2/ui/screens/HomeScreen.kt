@@ -1,5 +1,6 @@
 package ar.edu.unlam.mobile.movil22026h2.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,8 +42,10 @@ const val HOME_SCREEN_ROUTE = "home"
 fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
+    onPostClick: (Int) -> Unit = {},
 ) {
     val favoriteNames by viewModel.favoriteNames.collectAsState()
+    // Observa los estados del feed. Compose actualiza la interfaz cuando cambia el estado.
     val feedUiState by viewModel.feedUiState.collectAsState()
     val feedPosts by viewModel.feedPosts.collectAsState()
     val likeStates by viewModel.likeStates.collectAsState()
@@ -76,10 +79,7 @@ fun HomeScreen(
     }
 
     // Paginado: al llegar al final de la lista se pide la página siguiente.
-    val hasLoadedPosts =
-        (feedUiState as? FeedUiState.Success)
-            ?.posts
-            ?.isNotEmpty() == true
+    val hasLoadedPosts = feedPosts.isNotEmpty()
 
     LaunchedEffect(listState, hasLoadedPosts) {
         if (!hasLoadedPosts) return@LaunchedEffect
@@ -123,9 +123,7 @@ fun HomeScreen(
 
             when (val state = feedUiState) {
                 FeedUiState.Loading -> {
-                    item {
-                        CircularProgressIndicator()
-                    }
+                    item { CircularProgressIndicator() }
                 }
 
                 is FeedUiState.Success -> {
@@ -147,6 +145,7 @@ fun HomeScreen(
                                 },
                                 likeState = likeStates[post.id] ?: LikeState(post.liked, post.likes),
                                 onToggleLike = { viewModel.toggleLike(post) },
+                                onPostClick = { onPostClick(post.id) },
                             )
                         }
                         if (isLoadingMore) {
@@ -180,9 +179,11 @@ private fun PostCard(
     onAddFavorite: () -> Unit,
     likeState: LikeState,
     onToggleLike: () -> Unit,
+    onPostClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
+    // clickable detecta el toque sobre toda la tarjeta y avisa a MainActivity.
+    Card(modifier = modifier.fillMaxWidth().clickable { onPostClick() }) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -209,7 +210,7 @@ private fun PostCard(
 
                     post.date?.let { date ->
                         Text(
-                            text = date.take(16).replace("T", " · "),
+                            text = date.take(16).replace("T", " • "),
                             modifier = Modifier.alignByBaseline(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -10,13 +10,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.ExperimentalCoroutinesApi`r`nimport kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Fuente de verdad del feed: la API. Si no hay conexión se mantienen los
- * posts de ejemplo (HU-07) para que la pantalla no quede vacía.
+ * Fuente de verdad del feed: la API. Si no hay conexiÃ³n se mantienen los
+ * posts de ejemplo (HU-07) para que la pantalla no quede vacÃ­a.
  * Implementa el contrato de develop: observePosts(page) y createPost().
  */
 class ApiPostRepository
@@ -45,7 +45,7 @@ class ApiPostRepository
 
         override suspend fun createPost(content: String) {
             val trimmedContent = content.trim()
-            require(trimmedContent.isNotEmpty()) { "El contenido del post no puede estar vacío" }
+            require(trimmedContent.isNotEmpty()) { "El contenido del post no puede estar vacÃ­o" }
             api.createPost(CreatePostRequest(message = trimmedContent))
             refresh.update { it + 1 }
         }
