@@ -12,6 +12,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +66,14 @@ fun PostDetailScreen(
                 DetailContent(
                     post = post,
                     replies = state.replies,
+                    replyText = state.replyText,
+                    isSending = state.isSending,
+                    replyError = state.replyError,
+                    canSendReply = state.canSendReply,
+                    needsRefresh = state.needsRefresh,
+                    onReplyTextChange = viewModel::onReplyTextChange,
+                    onSendReply = viewModel::sendReply,
+                    onRetryReplies = viewModel::retryReplies,
                     modifier = contentModifier,
                 )
         }
@@ -71,42 +84,106 @@ fun PostDetailScreen(
 private fun DetailContent(
     post: Post,
     replies: List<Post>,
+    replyText: String,
+    isSending: Boolean,
+    replyError: String?,
+    canSendReply: Boolean,
+    needsRefresh: Boolean,
+    onReplyTextChange: (String) -> Unit,
+    onSendReply: () -> Unit,
+    onRetryReplies: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .padding(16.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = "Detalle del post",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
 
-        PostCardDetail(post = post)
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Text(
+                    text = "Detalle del post",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
 
-        Text(
-            text = "Respuestas (${replies.size})",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
+            item {
+                PostCardDetail(post = post)
+            }
 
-        if (replies.isEmpty()) {
-            Text(
-                text = "Todavía no tiene respuestas.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            item {
+                Text(
+                    text = "Respuestas (${replies.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            if (replies.isEmpty()) {
+                item {
+                    Text(
+                        text = "Todavía no tiene respuestas.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            } else {
                 items(replies, key = { it.id }) { reply ->
                     ReplyCard(reply = reply)
                 }
+            }
+        }
+
+        // HU-10: campo para escribir la respuesta.
+        OutlinedTextField(
+            value = replyText,
+            onValueChange = onReplyTextChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = {
+                Text("Escribí una respuesta")
+            },
+            enabled = !isSending,
+            minLines = 2,
+            maxLines = 4,
+        )
+
+        // HU-10: mostrar error sin perder el texto.
+        if (replyError != null) {
+            Text(
+                text = replyError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        if (needsRefresh && !isSending) {
+            Button(
+                onClick = onRetryReplies,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Actualizar respuestas")
+            }
+        }
+
+        // HU-10: enviar la respuesta.
+        Button(
+            onClick = onSendReply,
+            enabled = canSendReply,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (isSending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text("Responder")
             }
         }
     }

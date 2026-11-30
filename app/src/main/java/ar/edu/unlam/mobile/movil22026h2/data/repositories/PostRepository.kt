@@ -14,4 +14,9 @@ interface PostRepository {
     suspend fun getPost(id: Int): Post
 
     suspend fun getReplies(id: Int): List<Post>
+
+    suspend fun createReply(
+        id: Int,
+        content: String,
+    )
 }
