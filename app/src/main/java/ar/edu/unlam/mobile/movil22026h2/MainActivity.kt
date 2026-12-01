@@ -187,8 +187,10 @@ fun MainScreen(startDestination: String = LOGIN_SCREEN_ROUTE) {
                 CreatePostScreen(
                     modifier = Modifier.padding(paddingValue),
                     onBack = {
-                        // Al publicar, vuelve a Home en lugar de apilar otra pantalla.
-                        controller.popBackStack(HOME_SCREEN_ROUTE, inclusive = false)
+                        // Al publicar, crea un Home nuevo para que vuelva a pedir el feed.
+                        controller.navigate(HOME_SCREEN_ROUTE) {
+                            popUpTo(HOME_SCREEN_ROUTE) { inclusive = true }
+                        }
                     },
                 )
             }
