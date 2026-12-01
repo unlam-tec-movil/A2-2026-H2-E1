@@ -60,6 +60,7 @@ class NetworkPostRepositoryImpl
             require(trimmedContent.isNotEmpty()) { "El contenido del post no puede estar vacío" }
             mainApi.createPost(CreatePostRequest(message = trimmedContent))
         }
+
         // HU-10: publica una respuesta mediante la API.
         override suspend fun createReply(
             id: Int,
@@ -71,12 +72,14 @@ class NetworkPostRepositoryImpl
                 "La respuesta no puede estar vacía"
             }
 
-            val response = api.createReply(
-                id = id,
-                request = CreatePostRequest(
-                    message = trimmedContent,
-                ),
-            )
+            val response =
+                api.createReply(
+                    id = id,
+                    request =
+                        CreatePostRequest(
+                            message = trimmedContent,
+                        ),
+                )
 
             if (!response.isSuccessful) {
                 throw HttpException(response)

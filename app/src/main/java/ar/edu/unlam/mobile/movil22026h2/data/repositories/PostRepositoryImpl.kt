@@ -42,6 +42,7 @@ class PostRepositoryImpl
             if (!response.isSuccessful) throw HttpException(response)
             return response.body().orEmpty().map { it.toDomain() }
         }
+
         override suspend fun createReply(
             id: Int,
             content: String,
@@ -52,12 +53,14 @@ class PostRepositoryImpl
                 "La respuesta no puede estar vacía"
             }
 
-            val response = postApi.createReply(
-                id = id,
-                request = CreatePostRequest(
-                    message = trimmedContent,
-                ),
-            )
+            val response =
+                postApi.createReply(
+                    id = id,
+                    request =
+                        CreatePostRequest(
+                            message = trimmedContent,
+                        ),
+                )
 
             if (!response.isSuccessful) {
                 throw HttpException(response)

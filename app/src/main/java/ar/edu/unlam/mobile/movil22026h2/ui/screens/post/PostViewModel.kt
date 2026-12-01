@@ -20,7 +20,6 @@ data class PostDetailUiState(
     val post: Post? = null,
     val replies: List<Post> = emptyList(),
     val error: String? = null,
-
     // HU-10
     val replyText: String = "",
     val isSending: Boolean = false,
@@ -28,7 +27,8 @@ data class PostDetailUiState(
     val needsRefresh: Boolean = false,
 ) {
     val canSendReply: Boolean
-        get() = post != null &&
+        get() =
+            post != null &&
                 replyText.isNotBlank() &&
                 !isLoading &&
                 !isSending &&
@@ -37,170 +37,172 @@ data class PostDetailUiState(
 
 @HiltViewModel
 class PostViewModel
-@Inject
-constructor(
-    private val savedStateHandle: SavedStateHandle,
-    @NetworkPosts private val repository: PostRepository,
-) : ViewModel() {
+    @Inject
+    constructor(
+        private val savedStateHandle: SavedStateHandle,
+        @NetworkPosts private val repository: PostRepository,
+    ) : ViewModel() {
+        private val postId =
+            checkNotNull(savedStateHandle.get<Int>("postId"))
 
-    private val postId =
-        checkNotNull(savedStateHandle.get<Int>("postId"))
+        private val _uiState =
+            MutableStateFlow(PostDetailUiState())
 
-    private val _uiState =
-        MutableStateFlow(PostDetailUiState())
+        val uiState: StateFlow<PostDetailUiState> =
+            _uiState.asStateFlow()
 
-    val uiState: StateFlow<PostDetailUiState> =
-        _uiState.asStateFlow()
-
-    init {
-        load()
-    }
-
-    // HU-09: cargar el post y sus respuestas.
-    private fun load() {
-        viewModelScope.launch {
-            _uiState.value =
-                PostDetailUiState(isLoading = true)
-
-            try {
-                val post = repository.getPost(postId)
-                val replies = repository.getReplies(postId)
-
-                _uiState.value = PostDetailUiState(
-                    post = post,
-                    replies = replies,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.value = PostDetailUiState(
-                    error = e.message
-                        ?: "No se pudo cargar el post",
-                )
-            }
-        }
-    }
-
-    fun retry() {
-        load()
-    }
-
-    // HU-10: actualizar el texto de la respuesta.
-    fun onReplyTextChange(text: String) {
-        if (_uiState.value.isSending) return
-
-        _uiState.update { state ->
-            state.copy(
-                replyText = text,
-                replyError = if (state.needsRefresh) {
-                    state.replyError
-                } else {
-                    null
-                },
-            )
-        }
-    }
-
-    // HU-10: enviar la respuesta.
-    fun sendReply() {
-        val currentState = _uiState.value
-
-        if (!currentState.canSendReply) return
-
-        val message = currentState.replyText.trim()
-
-        _uiState.update {
-            it.copy(
-                isSending = true,
-                replyError = null,
-            )
+        init {
+            load()
         }
 
-        viewModelScope.launch {
-            try {
+        // HU-09: cargar el post y sus respuestas.
+        private fun load() {
+            viewModelScope.launch {
+                _uiState.value =
+                    PostDetailUiState(isLoading = true)
+
                 try {
-                    repository.createReply(
-                        id = postId,
-                        content = message,
-                    )
+                    val post = repository.getPost(postId)
+                    val replies = repository.getReplies(postId)
+
+                    _uiState.value =
+                        PostDetailUiState(
+                            post = post,
+                            replies = replies,
+                        )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _uiState.update {
-                        it.copy(
-                            replyError =
-                                "No se pudo enviar la respuesta. Reintentá.",
+                    _uiState.value =
+                        PostDetailUiState(
+                            error =
+                                e.message
+                                    ?: "No se pudo cargar el post",
                         )
-                    }
-
-                    return@launch
-                }
-
-                // Solo borramos el texto si la API
-                // confirmó que se publicó correctamente.
-                _uiState.update {
-                    it.copy(
-                        replyText = "",
-                        needsRefresh = true,
-                    )
-                }
-
-                // Actualizamos las respuestas desde la API.
-                refreshReplies()
-
-            } finally {
-                _uiState.update {
-                    it.copy(isSending = false)
                 }
             }
         }
-    }
 
-    private suspend fun refreshReplies() {
-        try {
-            val updatedReplies =
-                repository.getReplies(postId)
+        fun retry() {
+            load()
+        }
+
+        // HU-10: actualizar el texto de la respuesta.
+        fun onReplyTextChange(text: String) {
+            if (_uiState.value.isSending) return
+
+            _uiState.update { state ->
+                state.copy(
+                    replyText = text,
+                    replyError =
+                        if (state.needsRefresh) {
+                            state.replyError
+                        } else {
+                            null
+                        },
+                )
+            }
+        }
+
+        // HU-10: enviar la respuesta.
+        fun sendReply() {
+            val currentState = _uiState.value
+
+            if (!currentState.canSendReply) return
+
+            val message = currentState.replyText.trim()
 
             _uiState.update {
                 it.copy(
-                    replies = updatedReplies,
-                    needsRefresh = false,
+                    isSending = true,
                     replyError = null,
                 )
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _uiState.update {
-                it.copy(
-                    needsRefresh = true,
-                    replyError =
-                        "La respuesta se publicó, pero no se pudo actualizar la lista.",
-                )
+
+            viewModelScope.launch {
+                try {
+                    try {
+                        repository.createReply(
+                            id = postId,
+                            content = message,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _uiState.update {
+                            it.copy(
+                                replyError =
+                                    "No se pudo enviar la respuesta. Reintentá.",
+                            )
+                        }
+
+                        return@launch
+                    }
+
+                    // Solo borramos el texto si la API
+                    // confirmó que se publicó correctamente.
+                    _uiState.update {
+                        it.copy(
+                            replyText = "",
+                            needsRefresh = true,
+                        )
+                    }
+
+                    // Actualizamos las respuestas desde la API.
+                    refreshReplies()
+                } finally {
+                    _uiState.update {
+                        it.copy(isSending = false)
+                    }
+                }
             }
         }
-    }
 
-    fun retryReplies() {
-        val state = _uiState.value
+        private suspend fun refreshReplies() {
+            try {
+                val updatedReplies =
+                    repository.getReplies(postId)
 
-        if (state.isSending || !state.needsRefresh) return
-
-        _uiState.update {
-            it.copy(
-                isSending = true,
-                replyError = null,
-            )
+                _uiState.update {
+                    it.copy(
+                        replies = updatedReplies,
+                        needsRefresh = false,
+                        replyError = null,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        needsRefresh = true,
+                        replyError =
+                            "La respuesta se publicó, pero no se pudo actualizar la lista.",
+                    )
+                }
+            }
         }
 
-        viewModelScope.launch {
-            try {
-                refreshReplies()
-            } finally {
-                _uiState.update {
-                    it.copy(isSending = false)
+        fun retryReplies() {
+            val state = _uiState.value
+
+            if (state.isSending || !state.needsRefresh) return
+
+            _uiState.update {
+                it.copy(
+                    isSending = true,
+                    replyError = null,
+                )
+            }
+
+            viewModelScope.launch {
+                try {
+                    refreshReplies()
+                } finally {
+                    _uiState.update {
+                        it.copy(isSending = false)
+                    }
                 }
             }
         }
     }
-}
