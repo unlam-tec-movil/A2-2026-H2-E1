@@ -86,4 +86,13 @@ class FakePostRepositoryImpl
 
         // (HU-09) los posts falsos no tienen respuestas (lista vacía).
         override suspend fun getReplies(id: Int): List<Post> = emptyList()
+
+        // HU-10 no lo usamos, implementamos para respetar el contrato
+        override suspend fun createReply(
+            id: Int,
+            content: String,
+        ): Unit =
+            throw UnsupportedOperationException(
+                "El repositorio Fake no permite publicar respuestas",
+            )
     }

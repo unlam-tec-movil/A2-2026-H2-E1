@@ -1,8 +1,11 @@
 package ar.edu.unlam.mobile.movil22026h2.data.datasources.network.interfaces
 
+import ar.edu.unlam.mobile.movil22026h2.data.datasources.network.dto.CreatePostRequest
 import ar.edu.unlam.mobile.movil22026h2.data.datasources.network.dto.PostDto
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -24,4 +27,11 @@ interface PostApi {
     suspend fun getReplies(
         @Path("id") id: Int,
     ): Response<List<PostDto>>
+
+    // HU-10: publicar una respuesta a un post.
+    @POST("me/tuits/{id}/replies")
+    suspend fun createReply(
+        @Path("id") id: Int,
+        @Body request: CreatePostRequest,
+    ): Response<Unit>
 }

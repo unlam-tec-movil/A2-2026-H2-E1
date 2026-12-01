@@ -20,7 +20,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * Fuente de verdad del feed: la API. Si no hay conexión se mantienen los
  * posts de ejemplo (HU-07) para que la pantalla no quede vacía.
- * Implementa el contrato de develop: observePosts(page) y createPost().
+ * Implementa el contrato de PostRepository.
  */
 class ApiPostRepository
     @Inject
@@ -65,5 +65,27 @@ class ApiPostRepository
             val response = postApi.getReplies(id)
             if (!response.isSuccessful) throw HttpException(response)
             return response.body().orEmpty().map { it.toDomain() }
+        }
+
+        // HU-10: publicar una respuesta a un post.
+        override suspend fun createReply(
+            id: Int,
+            content: String,
+        ) {
+            val trimmedContent = content.trim()
+
+            require(trimmedContent.isNotEmpty()) {
+                "La respuesta no puede estar vacía"
+            }
+
+            val response =
+                postApi.createReply(
+                    id = id,
+                    request = CreatePostRequest(message = trimmedContent),
+                )
+
+            if (!response.isSuccessful) {
+                throw HttpException(response)
+            }
         }
     }

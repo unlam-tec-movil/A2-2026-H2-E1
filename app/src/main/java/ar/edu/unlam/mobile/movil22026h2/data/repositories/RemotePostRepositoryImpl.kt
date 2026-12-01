@@ -86,4 +86,29 @@ class RemotePostRepositoryImpl
             if (!response.isSuccessful) throw HttpException(response)
             return response.body().orEmpty().map { it.toDomain() }
         }
+
+        // HU-10 - lo implementamos para evitar errores cumpliendo el contrato.
+        override suspend fun createReply(
+            id: Int,
+            content: String,
+        ) {
+            val trimmedContent = content.trim()
+
+            require(trimmedContent.isNotEmpty()) {
+                "La respuesta no puede estar vacía"
+            }
+
+            val response =
+                postApi.createReply(
+                    id = id,
+                    request =
+                        CreatePostRequest(
+                            message = trimmedContent,
+                        ),
+                )
+
+            if (!response.isSuccessful) {
+                throw HttpException(response)
+            }
+        }
     }
