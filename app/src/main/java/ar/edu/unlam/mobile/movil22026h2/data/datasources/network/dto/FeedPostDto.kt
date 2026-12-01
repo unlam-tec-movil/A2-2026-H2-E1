@@ -4,15 +4,15 @@ import com.google.gson.annotations.SerializedName
 
 /**
  * Post tal como lo devuelve GET /api/v1/me/feed.
- * La API usa PascalCase, por eso cada campo necesita @SerializedName.
+ * La API usa lowercase/snake_case, por eso cada campo necesita @SerializedName.
  */
 data class FeedPostDto(
-    @SerializedName("ID") val id: Int,
-    @SerializedName("Message") val message: String,
-    @SerializedName("ParentID") val parentId: Int,
-    @SerializedName("Author") val author: String,
-    @SerializedName("AvatarURL") val avatarUrl: String,
-    @SerializedName("Likes") val likes: Int,
-    @SerializedName("Liked") val liked: Boolean,
-    @SerializedName("Date") val date: String,
+    @SerializedName("id") val id: Int,
+    @SerializedName("message") val message: String,
+    @SerializedName("parent_id") val parentId: Int,
+    @SerializedName("author") val author: String,
+    @SerializedName("avatar_url") val avatarUrl: String,
+    @SerializedName("likes") val likes: Int,
+    @SerializedName("liked") val liked: Boolean,
+    @SerializedName("date") val date: String,
 )

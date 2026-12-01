@@ -113,7 +113,9 @@ class HomeViewModel
         // un post, se superpone sobre el que vino de la API; si no, se muestra tal cual.
         val feedPosts: StateFlow<List<Post>> =
             combine(
-                postRepository.observePosts().catch { emit(emptyList()) },
+                feedUiState.map { state ->
+                    (state as? FeedUiState.Success)?.posts.orEmpty()
+                },
                 _additionalPosts,
                 _likeStates,
             ) { currentPosts, extraPosts, states ->
